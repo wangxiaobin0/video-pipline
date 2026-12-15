@@ -126,7 +126,9 @@ Always lock narration and music before visuals so total runtime and cut points a
 Never jump straight into generating storyboard images before the user approves the shot list and camera choreography.
 
 ### Step 4A: Cinematic Storyboard & Camera-Movement Script (Zero-Cost Gate)
-1. **Anti-PPT Cinematic Shot-Splitting Rules**:
+1. **Director's Imagination & Anti-Literalism Rules (导演意象思维)**:
+   - **Never translate text literally like an illustrated dictionary**: when a line says "Yellow River rushing from heaven" (君不见黄河之水天上来), showing an empty river is merely correct — framing **a lone, small poet's silhouette standing on the cliff edge facing the roaring torrents** creates awe, scale contrast, and emotional perspective.
+   - **Anchor scale, perspective, and subtext**: ask "whose eyes are we seeing through?", "what human trace (back-view silhouette, grazing hand, trailing silk across a rail) turns scenery into cinema?", and "what lies *beyond* the literal words?".
    - **Never** default to a flat "1 poem line = 1 static shot" slideshow unless the user explicitly asks for a minimal budget cut.
    - Break each line or narrative beat into **cinematic shot pairs/sequences** using:
      - **Metaphor / synesthesia montage (通感蒙太奇)** (e.g., billowing silk sleeves <-> drifting clouds; dewy blossom <-> restrained human profile),
