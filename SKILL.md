@@ -42,9 +42,11 @@ Before creating a project, verify local tools and MCP connectivity (on macOS, en
 
 ---
 
-## Step 1: Initialize Project Folder, Theme & Flow Project -> `brief.md`
+## Step 1: Director's Research, Tone Lock & Project Init -> `brief.md`
 
-Every new video starts by creating a dedicated folder in the workspace:
+Every great short film starts with **understanding the work before touching visuals** — never jump to isolated visual tricks or literal illustration before locking the dramatic tone.
+
+Create a dedicated folder in the workspace:
 
 ```text
 {YYYYMMDD}-{theme}/
@@ -72,9 +74,14 @@ Every new video starts by creating a dedicated folder in the workspace:
 
 1. Name the folder `{YYYYMMDD}-{theme}` using the current local date and a short filesystem-safe theme slug (e.g., `20261215-qingpingdiao-1`).
 2. Write `brief.md` immediately with:
-   - **Video Theme & Creative Angle**: exact subject/poem/story, purpose/audience, **aspect ratio & resolution** (`16:9` -> `1920x1080` or `9:16` -> `1080x1920`), target duration & shot density (cinematic multi-shot vs compact), mood/tone, subtitle preference (burned-in + clean master, or clean master + `.srt` only), locked style reference (if reusing an established style), **Flow Project** (`project_name` = `{YYYYMMDD}-{theme}`, `project_id`), global continuity constraints, and a 6-step checklist.
-   - **Lightweight Director's Notes** (kept inside `brief.md`, no separate doc): 1–2 recurring **visual motifs** (贯穿意象), **emotional & pacing arc** (where to linger vs. peak), and **color-tone progression** (e.g., warm golden dawn -> cool celadon mist -> silver-blue moonlight).
-3. Confirm theme, aspect ratio, subtitle style, and pacing/shot density with the user before proceeding.
+   - **Director's Research & Tone Lock (导演案头解构 — Master North Star for Steps 2–6)**:
+     - **Core Expression (整篇内核)**: What is the poem/story *truly* expressing beneath its surface words?
+     - **Historical Context & Creative Occasion (时代背景与创作契机)**: In what real moment/setting was it created (e.g., Li Bai summoned half-drunk to the imperial Chenxiang Pavilion during High Tang spring peony season)?
+     - **Unified Emotional & Aesthetic Tone (全片基调)**: The single emotional temperature, primary world/setting, and reality-vs-dream relationship that governs audio, visual style, scenes, shots, and camera moves.
+     - **Anti-Drift Guardrail (禁止跑偏红线)**: Explicitly name the *wrong* tonal clichés to avoid (e.g., do NOT turn High Tang court splendor into desolate lonely cultivation-fantasy).
+   - **Project Specs**: purpose/audience, **aspect ratio & resolution** (`16:9` -> `1920x1080` or `9:16` -> `1080x1920`), target duration & shot density, subtitle preference (burned-in + clean master, or clean master + `.srt` only), locked style reference (if reusing an established style), **Flow Project** (`project_name` = `{YYYYMMDD}-{theme}`, `project_id`), global continuity constraints, and a 6-step checklist.
+   - **Lightweight Director's Notes** (derived strictly from the Tone Lock): 1–2 recurring **visual motifs** (贯穿意象), **narrative & pacing arc** (起/承/转/合), and **color/lighting progression**.
+3. Present the **Director's Research & Tone Lock** + project specs inline and confirm with the user before proceeding to Step 2. Everything downstream (voice/BGM, style, scenes, storyboard, camera moves) must trace directly back to this locked tone.
 
 ---
 

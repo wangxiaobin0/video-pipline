@@ -21,7 +21,13 @@ Reference material for `video-pipeline`.
 - **Global Continuity Rules**:
   - {e.g. 仅第 4 幕左岸出现同一艘旧木小舟，其余幕禁止出现船}
 
-## Director's Notes (Lightweight)
+## Director's Research & Tone Lock (案头解构 — 全片总纲)
+- **Core Expression (核心表达)**: {这首诗/故事最深层的情感与意涵}
+- **Context & Creative Occasion (背景与创作契机)**: {创作时的历史场景、人物境遇与契机}
+- **Unified Tone (全片基调)**: {情绪温度、主空间、虚实关系 — 统领配乐、美术、场景、分镜与运镜}
+- **Anti-Drift Guardrail (防跑偏红线)**: {明确禁止落入的错误基调或套路}
+
+## Director's Notes (Derived from Tone Lock)
 - **Visual Motif (贯穿意象)**: {e.g. 一盏孤灯 / 雨打窗棂 / 竹杖芒鞋}
 - **Emotional & Pacing Arc**: {e.g. 舒缓起势 → 中段压抑转折 → 尾声释然留白}
 - **Color Progression**: {e.g. 暖赭石 → 冷灰蓝 → 微明晨光}
