@@ -113,6 +113,12 @@ Save the printed `PROJECT_ID` into `brief.md` and pass `project: "<PROJECT_ID>"`
 }
 ```
 
+- **Veo 3.1 I2V Golden Rule — Prompt for Motion Only**:
+  - Do **NOT** re-describe the subject's face, costume, lighting, or background already locked in `initial_frame` (causes token competition and face/style drift).
+  - Use the front-loaded 4-part formula (earlier tokens carry higher weight):
+    `[1. Single-axis Camera Move & Speed] + [2. One Restrained Subject Micro-Action] + [3. Concrete Environmental Physics] + [4. Explicit Audio Lock]`
+  - **Camera vocabulary** (never stack multi-axis moves): `Slow cinematic push-in`, `Slow gentle pull-back`, `Slow lateral tracking shot`, `Slow tilt up/down`, `Static locked-off tripod shot, zero camera movement`.
+  - **Audio lock** (dedicated final sentence): `Audio: <specific natural ambience only>. No dialogue, no speech, no background music.`
 - **Mutually exclusive inputs**: Never pass `reference_images` / `reference_entities` together with `initial_frame` / `end_frame`.
 - **Model choices (`retires_on: null`)**:
   - `veo_lite` (`veo_3_1_lite`): durations `4 / 6 / 8s`, default workhorse (`10 credits/clip`, `5` on Ultra), direct HTTP with headless reCAPTCHA minting for start-frame `i2v`.
