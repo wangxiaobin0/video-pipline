@@ -17,7 +17,7 @@ Reference material for `video-pipeline`.
 - **Mood / Tone**: {e.g. 诗意克制、自然写实、温暖治愈}
 - **Subtitle Style**: {竖排从右到左 / 底部居中淡入}
 - **Locked Visual Style**: {TBD in Step 3}
-- **Flow Project**: `{YYYYMMDD}-{theme}` (`project_id`: {populated on first gflow-mcp call})
+- **Character Design Sheet**: `styles/character_sheet.png` (neutral light-gray studio backdrop, bright even lighting)
 - **Global Continuity Rules**:
   - {e.g. 仅第 4 幕左岸出现同一艘旧木小舟，其余幕禁止出现船}
 
@@ -35,133 +35,61 @@ Reference material for `video-pipeline`.
 ## Progress Checklist
 - [x] Step 1: Project initialized & `brief.md` saved
 - [ ] Step 2: Script, voiceover & BGM locked (`script-and-audio.md`)
-- [ ] Step 3: Flow project created, visual style & subject calibration locked (`styles/style-comparison.md`)
+- [ ] Step 3: Visual style & neutral Character Design Sheet locked via Google Flow (`styles/style-comparison.md`, `styles/character_sheet.png`)
 - [ ] Step 4A: Cinematic storyboard & camera-movement script approved (`storyboard/storyboard.md`)
-- [ ] Step 4B: Storyboard frames generated & continuity-audited via `gflow-mcp` (`storyboard/*.png`)
-- [ ] Step 5: Budget confirmed & video clips generated headlessly via `gflow-mcp` (`clips/generation-log.md`, `clips/*.mp4`)
+- [ ] Step 4B: Storyboard frames generated via Google Flow & continuity-audited (`storyboard/flow-image-guide.md`, `storyboard/*.png`)
+- [ ] Step 5: Google Flow Veo 3.1 I2V guide delivered (`clips/flow-video-guide.md`) & 720p clips downloaded
 - [ ] Step 6: FFmpeg 1080p 24fps assembly, cover generation & verification (`output/final.mp4`, `output/cover_16x9.png`)
 ```
 
 ---
 
-## 2. `gflow-mcp` Call Patterns & `clips/generation-log.md` Template
+## 2. Google Flow Manual Guides & Veo 3.1 I2V Methodology
 
-### 2.0 One-Time Headed Flow Project Bootstrap (Before Headless Generation)
+### 2.1 Neutral Character Design Sheet Prompt Pattern (Step 3 — Anti-Pose-Clone)
 
-Because `https://flow.google.com/` lands on the "Quick Flows / 快速流程" tab, calling `gflow_generate_image` without an existing `project` ID hits `UiSelectorDriftError` (`exit 23`). Run this one-time bootstrap using `gflow-cli`'s own Playwright Python to create a fresh project, capture its UUID, and immediately close Chrome to release the profile lock:
+- **Why**: Passing a dramatic scene shot (e.g., leaning on a railing in side profile) as an image reference causes `Nano Banana 3` to clone the pose, railing, and camera angle into every shot.
+- **Standard Prompt Structure (`16:9` in Google Flow `Nano Banana 3`)**:
+  ```text
+  Professional film costume and character design reference sheet on a clean neutral light-gray studio backdrop, bright even studio lighting with soft front fill (strictly no dark mood lighting, no scenery, no railings, no props). 16:9 horizontal layout showing <character role, build, makeup, crown/hairstyle, detailed costume> in three full-body standing turnaround views side by side (front view, left side profile view, and back view) from head to shoes, plus one upper-body facial close-up on the right. Crisp photorealistic 35mm studio photography showing every fabric fold and detail clearly. Strictly no background scenery, no text, no labels, no watermark.
+  ```
+- Keep **Scene Reference Boards** strictly **person-free**.
 
-```python
-# Run via: /Users/wang/.local/share/uv/tools/gflow-cli/bin/python - <<'PY'
-from playwright.sync_api import sync_playwright
-import re, time
+### 2.2 Veo 3.1 I2V Golden Rule — Prompt for Motion Only (Step 5)
 
-profile_dir = "/Users/wang/Library/Application Support/gflow-cli/profile_default"
-with sync_playwright() as p:
-    ctx = p.chromium.launch_persistent_context(
-        user_data_dir=profile_dir, headless=False, channel="chrome"
-    )
-    page = ctx.pages[0] if ctx.pages else ctx.new_page()
-    page.goto("https://flow.google.com/", wait_until="domcontentloaded", timeout=30000)
-    time.sleep(5)
-    page.locator("button:has-text('项目'), button:has-text('Projects')").first.click()
-    time.sleep(3)
-    page.locator("button:has-text('新建项目'), button:has-text('New project')").first.click()
-    time.sleep(5)
-    hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
-    for h in hrefs:
-        m = re.search(r"/project/([0-9a-fA-F-]{36})$", h)
-        if m:
-            print("PROJECT_ID:", m.group(1))
-            break
-    ctx.close()
-PY
-```
+- **Do NOT re-describe** the subject's face, costume, lighting, or background already locked in the start frame (causes token competition and face/style drift).
+- **Front-loaded 4-Part Formula** (earlier tokens carry higher weight):
+  `[1. Single-axis Camera Move & Speed] + [2. One Restrained Subject Micro-Action + Eye Life] + [3. Concrete Environmental Physics] + [4. Explicit Audio Lock]`
+- **Camera vocabulary** (never stack multi-axis moves):
+  - `Slow cinematic push-in` / `Slow gentle pull-back` / `Slow lateral tracking shot` / `Slow gentle tilt up` / `Static locked-off tripod shot, zero camera movement`.
+- **Eye life (anti-"dead-fish-eye")**: Add a concrete gaze behavior (`calm natural blink`, `eyes shifting gently downward`) — closer scale = smaller motion.
+- **Audio lock** (dedicated final sentence):
+  `Audio: <specific natural ambience only>. No dialogue, no speech, no background music.`
+- **Portrait safety tip**: If Veo 3.1 blocks a tight front-facing portrait with `prominent person`, switch to a graceful three-quarter/over-the-shoulder side profile and avoid royal/celebrity-sounding titles in the prompt.
 
-Save the printed `PROJECT_ID` into `brief.md` and pass `project: "<PROJECT_ID>"` + `browser_visibility: "headless"` on all subsequent `gflow_generate_image` and `gflow_generate_video` calls.
-
-### 2.1 `gflow_generate_image` (Steps 3, 4B & Cover — 0 Veo Credits)
-
-```json
-{
-  "prompt": "<assembled prompt, strictly no text, no watermark>",
-  "model": "nano3",
-  "aspect": "9:16",
-  "count": 1,
-  "project": "<project_id from brief.md>",
-  "browser_visibility": "headless",
-  "reference_images": ["/abs/path/to/storyboard/02_hero_anchor.png"],
-  "out_file": "{YYYYMMDD}-{theme}/storyboard/04_shot.png",
-  "wait": true
-}
-```
-
-- **Path safety & format**: `out_file` must be relative to `GFLOW_CLI_OUTPUT_DIR` (default `~/Downloads/gflow-cli`); passing an absolute path outside it fails with `SecurityError` (exit 13). Flow saves `.jpg` per MIME type even when `out_file` ends in `.png`; convert `result["files"][0]` into workspace `styles/*.png` or `storyboard/*.png` via `ffmpeg`.
-- **Model selection**: `nano3` (Nano Banana 3, `ref_cap: 14`, separate 1K/2K quota pool) or `nano2` (Nano Banana 2.1, fast). Always check `gflow_list_models` for `retires_on: null`.
-- **Neutral Character Sheet Prompt Pattern (Step 3.2 — Anti-Pose-Clone)**:
-  - Generate `styles/character_sheet.png` on a **neutral light-gray studio backdrop with bright, even lighting** (never dark/nocturnal lighting, even for night films) showing front / side / back full-body turnaround + face/hairpin/costume detail close-ups, strictly no props or railings. Passing this sheet as `reference_images` locks identity without cloning poses across shots.
-- **Sequential execution**: Run 1 call at a time per profile to avoid `ProfileLockedError`.
-
-### 2.2 `gflow_generate_video` (Step 5 — Spends Veo Credits, Confirm First)
-
-```json
-{
-  "mode": "i2v",
-  "model": "veo_lite",
-  "aspect": "16:9",
-  "duration": 8,
-  "resolution": "720p",
-  "count": 1,
-  "project": "<project_id from brief.md>",
-  "initial_frame": "/abs/path/to/{YYYYMMDD}-{theme}/storyboard/01_dew_petals.png",
-  "end_frame": null,
-  "max_credits": 10,
-  "out_file": "{YYYYMMDD}-{theme}/clips/01.mp4",
-  "prompt": "Static locked tripod 35mm film shot, subtle morning breeze gently swaying dew-covered pink blossom petals, a single raindrop slowly sliding down a leaf tip, soft golden dawn light shifting gently. Quiet post-rain morning wind ambience only, no dialogue, no speech, no background music, no extra birds, no sudden camera movement.",
-  "wait": true
-}
-```
-
-- **Veo 3.1 I2V Golden Rule — Prompt for Motion Only**:
-  - Do **NOT** re-describe the subject's face, costume, lighting, or background already locked in `initial_frame` (causes token competition and face/style drift).
-  - Use the front-loaded 4-part formula (earlier tokens carry higher weight):
-    `[1. Single-axis Camera Move & Speed] + [2. One Restrained Subject Micro-Action] + [3. Concrete Environmental Physics] + [4. Explicit Audio Lock]`
-  - **Camera vocabulary** (never stack multi-axis moves): `Slow cinematic push-in`, `Slow gentle pull-back`, `Slow lateral tracking shot`, `Slow tilt up/down`, `Static locked-off tripod shot, zero camera movement`.
-  - **Audio lock** (dedicated final sentence): `Audio: <specific natural ambience only>. No dialogue, no speech, no background music.`
-- **Mutually exclusive inputs**: Never pass `reference_images` / `reference_entities` together with `initial_frame` / `end_frame`.
-- **Model choices (`retires_on: null`)**:
-  - `veo_lite` (`veo_3_1_lite`): durations `4 / 6 / 8s`, default workhorse (`10 credits/clip`, `5` on Ultra), direct HTTP with headless reCAPTCHA minting for start-frame `i2v`.
-  - `omni_1_2_flash`: durations `3–15s` (max `10s` with `end_frame`), useful for long continuous beats >8s.
-- **Error & Spend-Safety Matrix**:
-  - `charged == "no"` + `next_action == "retry" | "retry_after"` -> safe to retry (after waiting `retry_after` seconds).
-  - `charged == "maybe" | "yes"` (`next_action == "reconcile"`) -> **NEVER resend**. Recover billed clip via `gflow_download_media(media_id=...)` (0 credits) or check Flow project.
-  - `next_action == "reauth"` -> ask user to run `gflow auth login --browser chrome`.
-  - `next_action == "consent"` -> ask account owner to accept Flow upload terms (`gflow auth accept-upload-terms`).
-  - `CreditCapExceededError` (45) / `InsufficientCreditsError` (37) / `WafRejectionError` (10) -> stop and ask user.
-
-### 2.3 `clips/generation-log.md` Template
+### 2.3 `clips/flow-video-guide.md` Card Template
 
 ```markdown
-# Video Generation Log (`gflow-mcp`)
+# Google Flow Video Operation Guide (`Veo 3.1 - Lite`)
 
-- **Flow Project**: `{YYYYMMDD}-{theme}` (`project_id`: `<uuid>`)
-- **Credits Before Run**: `{N}` (via `gflow_get_credits`)
-- **Default Settings**: `mode: i2v` · `model: veo_lite` · `{16:9 | 9:16}` · `720p` · `8s` · `max_credits: 10`
-- **Budget Approved**: `[ ] Waiting user confirmation` / `[x] Approved ({total} credits est.)`
-
-| Shot | Act | Start Frame | End Frame | Model | Dur | Status | Media ID | Workspace Clip |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 01 | Act 1 | `storyboard/01_dew_petals.png` | — | `veo_lite` | 8s | pending | — | `clips/01.mp4` |
+- **URL**: https://labs.google/fx/tools/flow (`flow.google.com`)
+- **Settings**: `视频` · `Veo 3.1 - Lite` · `{16:9 | 9:16}` · `720p` · `8 秒` · `x1`
+- **Upload**: Drag all cleanly named PNGs from `storyboard/to_upload/` into left-side `「上传的内容」` (parallel batch submission recommended).
+- **Rule**: Put the shot image in `「开始」`, leave `「结束」` blank unless noted below.
+- **Download**: Save default **`720p`** clips directly into `clips/` (no need to upscale in Flow; Step 6 upscales cleanly via FFmpeg Lanczos). Default Flow filenames are fine — Step 6 auto-matches by first frame.
 
 ---
 
-### Shot 01 (Act 1 · 00:00–00:03)
-- **Motion Prompt — Natural Cinema**:
+### Shot 01 (Act 1 · 00.0–05.5s)
+- **Start Frame (`开始`)**: `storyboard/to_upload/01_醉笔轩窗.png`
+- **End Frame (`结束`)**: 留空
+- **Motion Prompt — Natural Cinema (Copy & Paste)**:
   ```text
-  Static locked tripod 35mm film shot, subtle morning breeze gently swaying dew-covered pink blossom petals, a single raindrop slowly sliding down a leaf tip, soft golden dawn light shifting gently. Quiet post-rain morning wind ambience only, no dialogue, no speech, no background music, no extra birds, no sudden camera movement.
+  Slow gentle push-in toward the open window. The sheer silk curtain billows lightly at the right edge, subtle ripples shimmer across the wine surface in the jade cup, and golden morning mist drifts softly over the pond and swaying peonies outside. Audio: quiet morning breeze and soft distant water ambience only. No dialogue, no speech, no background music.
   ```
-- **Motion Prompt — Vintage Hand-Painted / Paper Style**:
+- **Motion Prompt — Vintage Hand-Painted / Paper Style (Copy & Paste)**:
   ```text
-  Very slow subtle push-in, lone scholar in dark robe standing still in side profile as mist drifts softly across the distant river and his sleeve sways gently in the wind. Preserve hand-painted gouache brushwork and vintage paper grain, subtle gentle motion only, do not shift into photorealistic 3D. Quiet distant river and wind ambience only, no dialogue, no speech, no background music, no text.
+  Slow subtle push-in. The figure remains still in side profile as mist drifts softly across the distant river and sleeves sway gently in the wind. Preserve hand-painted gouache brushwork and vintage paper grain, subtle gentle motion only, do not shift into photorealistic 3D. Audio: quiet distant river and wind ambience only. No dialogue, no speech, no background music.
   ```
 ```
 
@@ -220,7 +148,7 @@ no text, no watermark.
 
 ## 5. Google Flow Credit Tiers (`Veo 3.1 - Lite`, 16:9 / 9:16, 720p, 8s)
 
-> Images (`nano3`, `nano2`, `nano2-lite`) spend **0 Veo credits** (daily per-model image quota). `gflow_auth_status`, `gflow_get_credits`, `gflow_list_models`, and `gflow_download_media` also spend **0 credits**.
+> Images (`Nano Banana 3` / `Nano Banana 2.1`) spend **0 Veo credits** (daily per-model image quota).
 
 | Plan | Price | Video Credits | Cost / Clip | Est. Extra Output |
 | :--- | :--- | :--- | :--- | :--- |
