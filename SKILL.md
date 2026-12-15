@@ -101,11 +101,11 @@ Always lock narration and music before visuals so total runtime and cut points a
      - **Default (cheapest, best prosody)**: Generate the narration in **1 single pass** (`~2 credits`), adjust tempo slightly (~`0.92x`) if rushed, and use FFmpeg `silencedetect` to find `[silence_start, silence_end]` gaps. Use tiered thresholds if reverb/breath floors hide pauses (`n=-35dB:d=0.15` -> `n=-28dB:d=0.08` -> `n=-22dB:d=0.06`).
      - **Trim Jimeng free-account spoken watermark**: Free `seedtts3` appends a ~1.3s spoken `"音频由AI生成"` tag at the very end after a ~0.5–0.7s pause; always inspect the final silence gap and trim at its midpoint with fade-out so the spoken watermark is excluded.
      - **FFmpeg PTS safety**: Always place `-ss` **before** `-i` AND put `asetpts=PTS-STARTPTS` **before** `afade` when slicing acts (`10–25ms` micro `afade`, cutting at silence midpoints `(silence_start + silence_end) / 2`), then verify every segment of `narration_final.wav` with `volumedetect` so no act is accidentally muted by stale PTS.
-     - **Breathing pauses for multi-shot pacing**: When a poetic line will be split into 2 cinematic shots (e.g., metaphor cutaway + hero shot), give generous inter-line instrumental pauses (`2.5–5.5s`) so the visual montage breathes naturally without rushing.
+     - **Breathing pauses & re-timing safety**: Always preserve the watermark-free per-sentence/act slices in `audio/lines/*.wav` so if Step 4A expands shot count, you can re-stitch wider inter-line instrumental pauses (`2.5–5.5s`) at **0 extra credits** without re-generating TTS.
      - **Act-level split (when exact act padding or per-act retakes are needed)**: Split only by coarse acts (**3–5 calls**, `~6–10 credits` total — never split into 10–20 tiny sentence calls due to the 2-credit per-call floor), measure each with `ffprobe`, and stitch with silent gaps.
      - **Zero-credit fallback**: `edge-tts` provides native `WordBoundary` timestamps if needed.
 3. **Instrumental BGM**:
-   - Generate a pure instrumental BGM slightly longer than the narration (explicitly **no vocals / no lyrics**) using `dreamina-canvas node create audio --mode music --model seed_music_1.0` (verified free-account accessible, `~6 credits` for 40–70s; confirm live `node quote` first), save to `audio/bgm.mp3`.
+   - Generate a pure instrumental BGM with **15–20s extra headroom** beyond initial narration length (e.g., 45–50s for a ~30s poem, so Step 4A shot expansion never outgrows the music; explicitly **no vocals / no lyrics**) using `dreamina-canvas node create audio --mode music --model seed_music_1.0` (verified free-account accessible, `~6 credits`; confirm live `node quote` first), save to `audio/bgm.mp3`.
 4. Present the audio timing table inline and confirm pacing with the user before visual work.
 
 ---
@@ -116,7 +116,8 @@ Always lock narration and music before visuals so total runtime and cut points a
 - **For a new theme or character**:
   1. Recommend **3–4 distinct visual styles tailored to the Step 1 Tone Lock** and write copy-paste **Nano Banana 3** prompts (same iconic anchor moment, target aspect `16:9` or `9:16`, clean negative space, strictly `no text, no watermark`) into `styles/style-comparison.md`.
   2. **Hand off to user**: User opens Google Flow (`https://labs.google/fx/tools/flow`), creates 1 project for this film, submits the 3–4 style prompts **in parallel** (`图片` -> `Nano Banana 3` -> `<16:9|9:16>`), picks their favorite style, saves it to `styles/`, and shares any **subject/character calibration** (e.g., slenderness, costume opulence, age, makeup, royal headdress).
-  3. **Neutral-Backdrop Character Design Sheet (Anti-Pose-Clone Rule)**:
+  3. **Neutral-Backdrop Character Design Sheet (Anti-Pose-Clone & Status Fidelity Rule)**:
+     - **Costume & Status Fidelity Check (身份与服化道历史校核)**: Before drafting the Character Sheet prompt, explicitly verify that costume fabric, colors, headdress, and makeup match the character's historical era and social status (e.g., High Tang Imperial Consort = gold-and-kingfisher peony crown, floral *huadian*, crimson-gold brocade wide-sleeved robe — never plain pale maid attire; exiled scholar = coarse hemp robe and bamboo staff).
      - **Never** use a dramatic scene shot (e.g., leaning on a railing in side profile) as the reference image for downstream character shots — image models will clone the pose, railing, and camera angle across the entire film!
      - Write a copy-paste prompt for **1 clean Character Design Sheet** (`styles/character_sheet.png`, `16:9`, **neutral light-gray studio backdrop + bright even studio lighting**, front / side / back full-body turnaround + facial/costume detail close-up, strictly no railings or scene props). Keep Scene Boards strictly **person-free**.
      - User generates it in Flow, saves it to `styles/character_sheet.png` (and keeps it in the Flow project library as the sole character reference), and confirms visually before Step 4A.
@@ -153,13 +154,14 @@ Once Step 4A is approved:
    - Consistent prompt order: `[Locked Style Block] + [Shot Scale & Camera Angle] + [Subject & Calibrated Appearance/Costume] + [Poetic Setting, Weather & Light] + [Composition & Subtitle Negative Space] + [Continuity Exclusions] + [Negative]`.
    - Suggested local filename in `storyboard/` (e.g., `01_...png` .. `N_...png`).
 2. Present the copy-paste cards inline and **wait** for the user to batch-generate them in Google Flow and save them into `storyboard/`.
-3. **Continuity & No-Text Audit**: Visually inspect every frame in `storyboard/` via `read_file` for character/costume consistency, pose variety (no cloned poses), clean subtitle negative space, and zero stray text/watermarks. Flag any shot needing a re-roll before Step 5.
+3. **Continuity, No-Text Audit & Version Archiving**: Visually inspect every frame in `storyboard/` via `read_file` for character/costume consistency, pose variety (no cloned poses), clean subtitle negative space, and zero stray text/watermarks. Whenever re-rolling or upgrading a shot/character version, move superseded files into `storyboard/archive/` (and `clips/archive/` in Step 5) so active directories contain **only** the current final set.
 
 ---
 
 ## Step 5: Copy-Paste Google Flow Video Guide & User Handoff -> `clips/flow-video-guide.md`
 
-1. **Stage cleanly named upload files**: Copy the approved storyboard frames into `storyboard/to_upload/` with clear, human-readable numbered names (e.g., `01_醉笔轩窗.png`, `02a_绯金云袖.png`, ...) and open that folder in Finder if helpful so the user can drag them all into Flow in one move without hunting through Flow's gallery.
+1. **Zero-Friction Upload Staging (Local Finder + Clear Naming)**:
+   - Copy the approved storyboard frames into `storyboard/to_upload/` with clear numbered Chinese/slug names (e.g., `01_醉笔轩窗.png`, `02a_绯金云袖.png`, ...), run `open <project>/storyboard/to_upload/` on macOS so Finder pops up immediately, and explicitly state at the top of the reply: *"Drag the files from the opened local Finder folder into Flow's left upload panel, then paste each pure-text prompt block below in parallel."* (Never let the user think those local filenames exist inside Flow's remote gallery.)
 2. **Generate `clips/flow-video-guide.md`** with:
    - **Global Flow setup**:
      - URL: `https://labs.google/fx/tools/flow` (`flow.google.com`)
@@ -191,7 +193,7 @@ Once the user confirms clips are in `clips/`:
    - **Always output a clean master first (`output/final_clean.mp4`)** plus `output/subtitles.srt` so the user can adjust text in any NLE without re-editing.
    - **Dynamic per-shot subtitles -> `output/final.mp4`** (when burned-in subtitles are wanted):
      - Read each shot's placement from `storyboard/storyboard.md` and timing from `audio/timestamps.json`.
-     - For **vertical Chinese text**: render crisp transparent PNG overlays via `uv run --with pillow` (avoids system Python dependency issues and `libass` vertical-CJK bugs) and composite with FFmpeg fade-in/out at each shot's designated coordinates.
+     - For **vertical Chinese text**: render crisp transparent PNG overlays via `uv run --with pillow` (avoids system Python dependency issues and `libass` vertical-CJK bugs) and composite with FFmpeg fade-in/out at each shot's designated coordinates. **Background-luminance adaptive ink**: measure average brightness `L` in each shot's subtitle bounding box — on very bright skies/clouds/xuan paper (`L > 185`), switch automatically to deep ink-charcoal text with a subtle warm halo; on dark/mid tones, use warm ivory text with soft dark drop shadow.
      - For **horizontal subtitles**: generate `.ass` with per-line positioning (`\pos`) and burn via FFmpeg `ass=`.
 4. **Generate Cover / Thumbnail -> `output/cover_16x9.png` / `output/cover_3x4.png`**:
    - Select the strongest hero frame from `storyboard/` (always computing Pillow crop/resize bounds dynamically from `hero.size`, never hardcoding dimensions).
