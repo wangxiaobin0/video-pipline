@@ -4,11 +4,12 @@ description: >-
   Document-driven end-to-end AI short film production workflow: creates a
   {date}-{theme} project workspace with brief.md, uses Jimeng Canvas CLI
   (dreamina-canvas) for segmented TTS voiceover & instrumental BGM, supports
-  both 16:9 horizontal and 9:16 vertical formats, theme-matched visual style
-  exploration or locked house style, generates scene-driven multi-shot
-  storyboards with continuity audit, outputs a copy-paste Google Flow
-  (Veo 3.1 - Lite) guide for user execution, and assembles 1080p 24fps
-  deliverables (clean master + subtitled cut + covers) via local FFmpeg.
+  both 16:9 horizontal and 9:16 vertical formats, automates theme-matched style
+  exploration, scene-driven storyboard & camera-movement scripting (Step 4A
+  script approval before Step 4B image generation via Nano Banana 3 / 2.1),
+  and Veo 3.1 Lite / Omni 1.2 Flash video generation via gflow-mcp with strict
+  credit-safety gates, and assembles 1080p 24fps deliverables (clean master +
+  subtitled cut + covers) via local FFmpeg.
   Use when the user wants to produce a cinematic short video, classical poetry
   film (古诗词短片), course intro (公开课片头), or narrative short from a
   script or idea.
@@ -16,41 +17,51 @@ description: >-
 
 # Document-Driven Video Pipeline
 
-A 6-step, artifact-backed short film production workflow that keeps every decision persisted in markdown files, avoids browser-agent token burn and third-party account risk on Google Flow, and automates audio generation, storyboarding, and final FFmpeg editing.
+A 6-step, artifact-backed short film production workflow that keeps every decision persisted in markdown files, automates audio via `dreamina-canvas`, automates image & video generation via **`gflow-mcp`** (Google Flow), enforces a **script-and-camera-move approval gate before image generation**, and handles final 1080p 24fps editing locally via FFmpeg.
 
-For prompt templates, theme adaptation examples, Google Flow credit tiers, and FFmpeg mixing parameters, read [references/prompts-and-ffmpeg.md](./references/prompts-and-ffmpeg.md).
+For prompt templates, `gflow-mcp` call shapes, headless Flow project initialization, error/spend-safety rules, theme adaptation examples, Google Flow credit tiers, and FFmpeg mixing parameters, read [references/prompts-and-ffmpeg.md](./references/prompts-and-ffmpeg.md).
+
+## Global Interaction & Review Discipline
+
+- **Always show the full table / plan inline in chat** whenever asking the user to approve a brief, visual style, storyboard script, or video credit budget — never hide key details behind a bare multiple-choice prompt.
+- **Zero-cost iteration first**: Always lock text/script/camera choreography *before* generating images, and lock all storyboard images + credit budget *before* generating videos.
 
 ## Prerequisites Check
 
-Before creating a project, verify local tools (on macOS, ensure `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` in non-interactive shells):
+Before creating a project, verify local tools and MCP connectivity (on macOS, ensure `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` in non-interactive shells):
 
-1. **Jimeng Canvas CLI (`dreamina-canvas`)**:
+1. **Google Flow MCP (`gflow-mcp`)**:
+   - Always call registered `gflow-mcp` tools directly — **do not** shell out to `gflow ...` CLI commands when an equivalent MCP tool exists.
+   - Run `gflow_auth_status` (0 credits) to verify the Flow session is valid. If missing/expired, ask the user to run `gflow auth login --browser chrome` in their terminal (interactive login is CLI-only).
+   - Run `gflow_list_models` (0 credits) to confirm active models (`retires_on: null`).
+2. **Jimeng Canvas CLI (`dreamina-canvas`)**:
    - Check `command -v dreamina-canvas` and `dreamina-canvas auth status --format json`.
    - If missing, install via `curl -fsSL https://jimeng.jianying.com/canvas-cli/install.sh | bash` and authorize with a normal free Jimeng account (`dreamina-canvas-cli` skill).
-2. **FFmpeg & ffprobe**:
+3. **FFmpeg & ffprobe**:
    - Check `command -v ffmpeg && command -v ffprobe` (on macOS, install non-interactively via `yes | brew install ffmpeg` if missing).
 
 ---
 
-## Step 1: Initialize Project Folder & `brief.md`
+## Step 1: Initialize Project Folder, Theme & Flow Project -> `brief.md`
 
 Every new video starts by creating a dedicated folder in the workspace:
 
 ```text
 {YYYYMMDD}-{theme}/
-├── brief.md                 # Core project brief, locked style (if any) & checklist
+├── brief.md                 # Video theme, audience, Flow project ID, locked style & checklist
 ├── script-and-audio.md      # Narration script, per-line timestamps, voice/BGM & paths
 ├── audio/
-│   ├── lines/               # Per-sentence/act TTS clips (01.mp3, 02.mp3, ...)
+│   ├── lines/               # Per-sentence/act TTS clips (01.wav, 02.wav, ...)
 │   ├── narration_final.wav  # Stitched narration with exact pauses
 │   ├── bgm.mp3              # Pure instrumental BGM
 │   └── timestamps.json      # Exact sentence/act start-end timestamps (from ffprobe)
 ├── styles/
-│   └── style-comparison.md  # Theme-tailored style options & selection (skip if locked)
+│   └── style-comparison.md  # Theme-tailored style options, subject tuning & selection
 ├── storyboard/
-│   └── storyboard.md        # Shot table, per-shot subtitle placement & continuity rules
+│   └── storyboard.md        # Complete shot + camera-move + transition script & Flow media_ids
 ├── clips/
-│   └── flow-guide.md        # Copy-paste Google Flow instructions & per-shot prompts
+│   ├── generation-log.md    # Video generation plan, prompts, credit budget, media_ids & status
+│   └── 01.mp4 .. N.mp4      # Generated video clips copied into workspace
 └── output/
     ├── subtitles.srt        # Standard timed subtitles for external NLEs
     ├── render.sh            # Reusable FFmpeg render script for fast tweaks
@@ -59,11 +70,11 @@ Every new video starts by creating a dedicated folder in the workspace:
     └── cover_16x9.png       # Thumbnail/cover (+ cover_3x4.png for 9:16 vertical platforms)
 ```
 
-1. Name the folder `{YYYYMMDD}-{theme}` using the current local date and a short filesystem-safe theme slug (e.g., `20261214-chunxiao`).
+1. Name the folder `{YYYYMMDD}-{theme}` using the current local date and a short filesystem-safe theme slug (e.g., `20261215-qingpingdiao-1`).
 2. Write `brief.md` immediately with:
-   - Theme, purpose/audience, **aspect ratio & resolution** (`16:9` -> `1920x1080` or `9:16` -> `1080x1920`), target duration, mood/tone, subtitle preference (burned-in + clean master, or clean master + `.srt` only), locked style reference (if reusing an established style), global continuity constraints, and a 6-step checklist.
-   - **Lightweight Director's Notes** (kept inside `brief.md`, no separate doc): 1–2 recurring **visual motifs** (贯穿意象, e.g., lone lantern / bamboo staff / rain-streaked window), **emotional & pacing arc** (where to linger vs. peak), and **color-tone progression** (e.g., warm ochre -> cool slate -> soft dawn).
-3. Confirm any missing brief details with the user before proceeding.
+   - **Video Theme & Creative Angle**: exact subject/poem/story, purpose/audience, **aspect ratio & resolution** (`16:9` -> `1920x1080` or `9:16` -> `1080x1920`), target duration & shot density (cinematic multi-shot vs compact), mood/tone, subtitle preference (burned-in + clean master, or clean master + `.srt` only), locked style reference (if reusing an established style), **Flow Project** (`project_name` = `{YYYYMMDD}-{theme}`, `project_id`), global continuity constraints, and a 6-step checklist.
+   - **Lightweight Director's Notes** (kept inside `brief.md`, no separate doc): 1–2 recurring **visual motifs** (贯穿意象), **emotional & pacing arc** (where to linger vs. peak), and **color-tone progression** (e.g., warm golden dawn -> cool celadon mist -> silver-blue moonlight).
+3. Confirm theme, aspect ratio, subtitle style, and pacing/shot density with the user before proceeding.
 
 ---
 
@@ -79,78 +90,107 @@ Always lock narration and music before visuals so total runtime and cut points a
    - **Cost-efficient timestamping & watermark trim (no Whisper)**:
      - **Default (cheapest, best prosody)**: Generate the narration in **1 single pass** (`~2 credits`), adjust tempo slightly (~`0.92x`) if rushed, and use FFmpeg `silencedetect` to find `[silence_start, silence_end]` gaps. Use tiered thresholds if reverb/breath floors hide pauses (`n=-35dB:d=0.15` -> `n=-28dB:d=0.08` -> `n=-22dB:d=0.06`).
      - **Trim Jimeng free-account spoken watermark**: Free `seedtts3` appends a ~1.3s spoken `"音频由AI生成"` tag at the very end after a ~0.5–0.7s pause; always inspect the final silence gap and trim at its midpoint with fade-out so the spoken watermark is excluded.
-     - **FFmpeg PTS safety**: Always place `-ss` **before** `-i` AND put `asetpts=PTS-STARTPTS` **before** `afade` when slicing acts (`10–20ms` micro `afade`, cutting at silence midpoints `(silence_start + silence_end) / 2`), then verify every 10s window of `narration_final.wav` with `volumedetect` so no act is accidentally muted by stale PTS.
-     - **Act-level split (when exact act padding or per-act retakes are needed)**: Split only by coarse acts (**3–5 calls**, `~6–10 credits` total — never split into 10–20 tiny sentence calls due to the 2-credit per-call floor), measure each with `ffprobe`, and stitch with `0.8–1.5s` silent gaps.
+     - **FFmpeg PTS safety**: Always place `-ss` **before** `-i` AND put `asetpts=PTS-STARTPTS` **before** `afade` when slicing acts (`10–25ms` micro `afade`, cutting at silence midpoints `(silence_start + silence_end) / 2`), then verify every segment of `narration_final.wav` with `volumedetect` so no act is accidentally muted by stale PTS.
+     - **Breathing pauses for multi-shot pacing**: When a poetic line will be split into 2 cinematic shots (e.g. metaphor cutaway + hero shot), give generous inter-line instrumental pauses (`2.5–4.0s`) so the visual montage breathes naturally without rushing.
+     - **Act-level split (when exact act padding or per-act retakes are needed)**: Split only by coarse acts (**3–5 calls**, `~6–10 credits` total — never split into 10–20 tiny sentence calls due to the 2-credit per-call floor), measure each with `ffprobe`, and stitch with silent gaps.
      - **Zero-credit fallback**: `edge-tts` provides native `WordBoundary` timestamps if needed.
 3. **Instrumental BGM**:
-   - Generate a pure instrumental BGM slightly longer than the narration (explicitly **no vocals / no lyrics**) using `dreamina-canvas node create audio --mode music --model seed_music_1.0` (verified free-account accessible, `~6 credits` for 70s; confirm live `node quote` first), save to `audio/bgm.mp3`.
-4. Confirm audio pacing and timestamps with the user before visual work.
+   - Generate a pure instrumental BGM slightly longer than the narration (explicitly **no vocals / no lyrics**) using `dreamina-canvas node create audio --mode music --model seed_music_1.0` (verified free-account accessible, `~6 credits` for 40–70s; confirm live `node quote` first), save to `audio/bgm.mp3`.
+4. Present audio timing table and confirm pacing with the user before visual work.
 
 ---
 
-## Step 3: Theme-Tailored Style Selection -> `styles/style-comparison.md` (Skippable Once Style Stabilizes)
+## Step 3: Flow Project Init, Visual Style & Subject Lock -> `styles/style-comparison.md`
 
-- **If `brief.md` already locks an established style reference**: copy/link that reference into `styles/` and skip straight to Step 4.
+### 3.1 One-Time Headed Flow Project Init -> Headless Execution Thereafter
+- **Why**: `flow.google.com` currently lands on the "Quick Flows / 快速流程" tab, so calling `gflow_generate_image` without an existing `project` ID triggers `UiSelectorDriftError` (`exit 23`) looking for the new-project button.
+- **Standard pattern (see `references/prompts-and-ffmpeg.md` §2.0)**:
+  1. If `brief.md` does not yet have a `project_id`, run the 15-second headed Playwright bootstrap script using `gflow-cli`'s venv Python and `profile_default`: open `https://flow.google.com/` -> click the **`项目` / `Projects`** tab -> click **`新建项目` / `New project`** -> capture the new `/project/<UUID>` ID -> **immediately close the browser** to release the profile lock.
+  2. Save that `project_id` into `brief.md`.
+  3. Pass `project: "<project_id>"` and `browser_visibility: "headless"` on **every** subsequent `gflow_generate_image` and `gflow_generate_video` call for the entire project (even when macOS system proxy is active, passing an existing `project_id` + `browser_visibility: "headless"` runs completely headlessly!).
+
+### 3.2 Style Exploration & Subject Calibration
+- **If `brief.md` already locks an established style reference**: copy/link that reference into `styles/` and skip straight to Step 4A.
 - **For a new theme or early exploration**:
-  1. Recommend **3–6 distinct visual styles tailored to the theme** (more options early on; fewer once preferences narrow).
-  2. Pick **one iconic moment** from the script and generate all candidate styles in the brief's target aspect ratio (`16:9` or `9:16`) using Gemini (`Nano Banana 3` / `image-generator`), with clean negative space and **strictly no text or watermarks**. Launch in batches of **2–3** (avoid 5+ simultaneous calls which can trigger transient `503 No capacity`, retrying single failures), and convert `.jpg` outputs from the artifact directory into `styles/` PNGs via `ffmpeg`.
-  3. Save to `styles/`, write `styles/style-comparison.md` with a comparison table and prompts, wait for the user's pick, and record the locked style in `brief.md`.
+  1. Recommend **3–4 distinct visual styles tailored to the theme**.
+  2. Pick **one iconic moment** from the script and generate all candidate styles in the brief's target aspect ratio (`16:9` or `9:16`) sequentially via **`gflow_generate_image`** (`model: "nano3"` or `"nano2"`, `project: "<project_id>"`, `browser_visibility: "headless"`, **0 Veo credits**), with clean negative space and **strictly no text or watermarks**.
+     - Note: `gflow_generate_image` writes `.jpg` (per MIME type) under `GFLOW_CLI_OUTPUT_DIR` even if `out_file` ends in `.png`; always convert `result["files"][0]` into workspace `styles/*.png` via `ffmpeg`.
+     - Visually inspect every candidate and check returned `warnings` (`aspect_mismatch`, `tiny_file`, `images_missing`).
+  3. Write `styles/style-comparison.md`, present a visual preview + summary table inline, and ask the user to **pick the visual style AND specify any subject/character calibration** (e.g., figure build/slenderness, age, costume tone, palette warmth).
+  4. Record the locked style + subject calibration notes in `brief.md` and `styles/style-comparison.md` before entering Step 4.
 
 ---
 
-## Step 4: Scene-Driven Storyboard & Continuity Audit -> `storyboard/storyboard.md`
+## Step 4: Two-Phase Storyboard (4A Script & Camera-Move Approval -> 4B Image Generation) -> `storyboard/storyboard.md`
 
-1. Lock the chosen style image as the visual anchor.
-2. Break the script into shots **driven by scenes, narrative beats, and audio durations** (do not force a fixed shot count; keep Veo's 8s clip length in mind — if a closing sentence + 5s outro exceeds 8s, split into two shots such as `12a` + `12b` rather than forcing heavy slow-mo).
-3. Write `storyboard/storyboard.md` as a structured table:
-   `Shot ID | Act | Timecode | Narration / Subtitle | Subtitle Placement | Shot Scale | Visual Description | Continuity Rules | Image Path`
-   - **Per-shot subtitle placement**: specify where text belongs for *each* shot individually (e.g., `left-vertical`, `right-vertical`, `bottom-center`, `none`) based on that frame's actual composition — never hardcode one global position across all videos.
-4. **Prompting & poetic mood rules** (also consult `nano-banana-3-best-practices` when generating images):
-   - Use one consistent assembly order for every shot: `[Locked Style Block] + [Shot Scale & Camera Angle] + [Subject & Fixed Appearance/Costume] + [Poetic Setting, Weather & Light] + [Composition & Subtitle Negative Space] + [Continuity Exclusions] + [Negative]`.
-   - **Character/prop anchor & `i2i` framing control**: for biographies or recurring figures, lock a hero reference image first and pass it alongside fixed appearance descriptors across subsequent shots. When using `i2i` with a hero anchor for wide closing/transition shots, explicitly instruct changing camera angle/scale and omitting anchor foreground props (e.g., stone railings) so the finale does not clone an earlier shot.
-   - **Quota fallback (`429 RESOURCE_EXHAUSTED` on Nano Banana 3)**: if `image-generator` hits quota exhaustion during multi-shot generation, seamlessly continue via `dreamina-canvas node create image --mode i2i --model seedream_5.0_lite --ratio <16:9|9:16> --resolution 2K --ref res:<uploaded_anchor_id>` (~3 credits/image). Free Jimeng accounts stamp small corner marks (`AI生成` / `即梦AI`): apply a centered ~6% FFmpeg crop (e.g. `1440x2560` -> `crop=1260:2240:90:160,scale=1080:1920`) to remove them cleanly; when re-rolling, download to a temp file first since `resource download` does not overwrite existing paths.
-   - **Translate emotion into concrete imagery (古诗词/传记意境)**: never write vague words like "sad" or "poetic"; express mood via weather, light, props, scale contrast, and restrained human posture (back view, side profile, lowered gaze, paused brush — avoid direct-to-camera smiling/staring).
-   - **Shot-scale variety & visual transitions**: Mix `微距 (Macro)`, `特写 (Close-up)`, `中景 (Medium)`, and `远景/全景 (Wide)` naturally per scene, and link adjacent shots by gaze, motion, or cause-and-effect (e.g., figure looking down at a letter -> macro of ink and flickering candle) rather than disconnected slides.
-5. **Continuity & strict no-text audit**:
-   - Explicitly list fixed and forbidden props per act.
-   - **Never** generate text, subtitles, or watermarks inside storyboard images or Google Flow videos (`no text, no watermark`).
-   - Generate each frame into `storyboard/` (`01_...png`, `02_...png`, ...), inspect every frame, and re-roll any shot with continuity breaks, AI plastic gloss, or stray text.
-6. Confirm approved frames with the user.
+Never jump straight into generating storyboard images before the user approves the shot list and camera choreography.
+
+### Step 4A: Cinematic Storyboard & Camera-Movement Script (Zero-Cost Gate)
+1. **Anti-PPT Cinematic Shot-Splitting Rules**:
+   - **Never** default to a flat "1 poem line = 1 static shot" slideshow unless the user explicitly asks for a minimal budget cut.
+   - Break each line or narrative beat into **cinematic shot pairs/sequences** using:
+     - **Metaphor / synesthesia montage (通感蒙太奇)** (e.g., billowing silk sleeves <-> drifting clouds; dewy blossom <-> restrained human profile),
+     - **Shot-scale contrast**: mix `大远景/远景 (Wide)`, `中景 (Medium)`, `近景 (Close-up)`, and `微距 (Macro)`,
+     - **Gaze, motion, or cause-and-effect bridges** between adjacent shots.
+   - Keep video clip lengths in mind (`veo_lite`: `4/6/8s`; `omni_1_2_flash`: `3–15s`, max `10s` with `end_frame`).
+2. Write the complete **Storyboard & Camera-Movement Script** into `storyboard/storyboard.md` with **all** of these columns:
+   `Shot ID | Act & Timecode | On-Screen Verse | Subtitle Placement | Shot Scale | Visual Composition & Subject Action | Camera Movement & Environmental Motion | Transition to Next Shot | Continuity Rules | Image Path | Flow Media ID`
+   - **Per-shot subtitle placement**: specify individually per shot (`top-left-vertical`, `top-right-vertical`, `bottom-center`, `none`) based on that frame's actual negative space.
+   - **Camera Movement & Motion**: define **1 slow primary motion + 1 subtle environmental motion + 1 explicit camera move** (push-in / pull-back / slow lateral dolly / locked tripod macro) right here in Step 4A so the user approves *both* framing and motion together!
+   - **Audio-visual alignment**: if adding extra montage shots requires slightly wider inter-line pauses in `audio/narration_final.wav`, note the updated timestamps clearly.
+3. **Present the full script table inline in chat** and **wait for the user's approval** (revise shots, camera moves, or pacing at zero cost until approved).
+
+### Step 4B: Storyboard Image Generation & Continuity Audit (`gflow_generate_image`)
+Once Step 4A is approved:
+1. **Prompting & Reference Control** (also consult `nano-banana-3-best-practices`):
+   - Assemble every prompt consistently: `[Locked Style Block] + [Shot Scale & Camera Angle] + [Subject & Calibrated Appearance/Costume] + [Poetic Setting, Weather & Light] + [Composition & Subtitle Negative Space] + [Continuity Exclusions] + [Negative]`.
+   - **Hero character anchor**: Generate the primary character shot first (incorporating all Step 3 subject calibrations), inspect it visually, and pass its local workspace PNG via `reference_images: ["<abs_path_to_hero_png>"]` to all subsequent character shots (`project: "<project_id>"`, `browser_visibility: "headless"`). When shifting to wide/new-setting shots, explicitly instruct changing camera angle/scale and omitting foreground props from the anchor so it never clones the earlier scene.
+   - **Translate emotion into concrete imagery**: never write vague words like "sad" or "poetic"; use weather, light, props, scale contrast, and restrained human posture (back view, side profile, lowered gaze — avoid direct-to-camera staring).
+   - **Quota fallback (`ModelQuotaReachedError` / exit 47)**: switch between `nano3` and `nano2` first (separate Flow daily pools); only fall back to `dreamina-canvas` (`seedream_5.0_lite` + 6% FFmpeg watermark crop) if both Flow pools are exhausted.
+2. Run `gflow_generate_image` **sequentially** (1 call at a time per profile), convert each `.jpg` output from `GFLOW_CLI_OUTPUT_DIR` into workspace `storyboard/01_...png`, record its `Flow Media ID` in `storyboard/storyboard.md`, and visually inspect every frame for continuity breaks, `echoed_reference`, AI plastic gloss, or stray text/watermarks.
+3. Present all generated storyboard frames inline/in a preview artifact and confirm with the user before Step 5.
 
 ---
 
-## Step 5: Generate Google Flow Guide & User Handoff -> `clips/flow-guide.md`
+## Step 5: Automated Video Generation via `gflow-mcp` -> `clips/generation-log.md` & `clips/*.mp4`
 
-Generate a copy-paste-ready operation guide in `clips/flow-guide.md` and hand off to the user:
+Video generation spends Veo credits — **always confirm budget before submitting**.
 
-1. **Global Flow setup** at the top of `clips/flow-guide.md`:
-   - URL: `https://labs.google/fx/tools/flow` (redirects to `flow.google.com`)
-   - Recommended settings: `视频` -> `Veo 3.1 - Lite` -> `<16:9 or 9:16 per brief.md>` -> `720p` -> `8 秒` -> `x1`
-   - **Download rule**: Download the default **`720p`** clips directly — **do not** spend extra credits/time upscaling/re-rendering in Flow (Step 6 handles crisp 1080p Lanczos scaling + vector/Pillow overlays locally without smearing hand-painted/gongbi linework).
-   - Drag all `storyboard/` PNGs into left-side `「上传的内容」`.
-   - Default to **single start-frame (`「开始」` filled, `「结束」` blank)**; only mark start+end for locked-camera push-in or focus pull.
-2. **Per-shot copy-paste cards** (`01`..`N`):
-   - Start frame filename, end frame (`留空` by default; only use Veo's 2-keyframe start+end interpolation for matched-angle time lapses or gentle state transitions like candle burning down or dusk-to-lantern, explicitly describing the intermediate transition in the prompt).
-   - **Veo 3.1 motion prompt rules**:
-     - Limit each 8s clip to **1 slow primary motion + 1 subtle environmental motion + 1 explicit camera move** (favor stillness in figures while nature moves — drifting mist, flickering candlelight, swaying sleeve/willow, falling rain).
-     - **Audio lock**: always include `no dialogue, no speech, no background music` plus only the specific ambient sound wanted (prevents Veo gibberish speech or unwanted music).
-     - **Style lock for hand-painted / vintage paper styles**: explicitly append `preserve hand-painted brushwork and vintage paper grain, subtle gentle motion only, do not shift into photorealistic 3D` to reduce boiling/style drift.
-   - Suggested filename in `clips/` (`01.mp4`..`N.mp4`, or keep default Flow names for auto-matching in Step 6).
-3. Summarize the guide and **stop to wait** until the user finishes downloading clips into `clips/` and notifies you.
+1. **Pre-flight & Spend Confirmation (Mandatory)**:
+   - Call `gflow_get_credits` (0 credits) to check the account's current Flow credit balance.
+   - Populate `clips/generation-log.md` directly from the approved Step 4A camera-movement & motion script (Shot ID, Start Frame, End Frame, Model, Aspect, Duration, Resolution `720p`, English Motion Prompt with audio lock, and estimated credit cost: `veo_lite` ≈ `10 credits/clip` or `5` on Ultra).
+   - **Present the full shot-by-shot plan, total estimated credit cost, and per-clip budget inline in chat and wait for explicit user confirmation** before calling `gflow_generate_video`.
+2. **Veo 3.1 / Omni Motion Prompt Rules**:
+   - **Audio lock**: always include `no dialogue, no speech, no background music` plus only the specific ambient sound wanted.
+   - **Style lock for hand-painted / vintage paper styles**: explicitly append `preserve hand-painted brushwork and vintage paper grain, subtle gentle motion only, do not shift into photorealistic 3D`.
+   - **Start/End frame rule**: default to single start-frame (`mode: "i2v"`, `initial_frame: "<storyboard_png>"`, `end_frame: null`). Only fill `end_frame` for matched-angle state transitions. Never combine `initial_frame`/`end_frame` with `reference_images`/`reference_entities`.
+   - **Resolution rule**: generate at **`720p`** — **do not** spend extra credits upscaling in Flow (Step 6 handles crisp 1080p Lanczos scaling + vector/Pillow overlays locally).
+3. **Execute `gflow_generate_video` Sequentially & Headlessly with Spend Safety**:
+   - Call `gflow_generate_video` **one shot at a time** with `mode: "i2v"`, `model: "veo_lite"` (or `"omni_1_2_flash"`), `aspect: "<16:9|9:16>"`, `project: "<project_id>"`, `initial_frame: "<abs_workspace_png_path>"`, `browser_visibility: "headless"`, `out_file: "{YYYYMMDD}-{theme}/clips/01.mp4"`.
+   - Note on `max_credits`: passing `max_credits` on `i2v` forces UI quote reading (headed unless `browser_visibility: "headless"` is accepted); if running headless without `max_credits`, rely on the user-approved credit budget + post-clip `gflow_get_credits` check if needed.
+   - If long video calls risk MCP tool timeout, pass `wait: false` and poll task status until completed.
+   - **Golden Failure Rule (NEVER auto-resend ambiguous writes)**:
+     - Always inspect `isError`, `error.charged` (`no` | `maybe` | `yes`), and `error.next_action`.
+     - Only retry automatically when `charged == "no"` AND `next_action` is `retry` or `retry_after` (waiting `retry_after` seconds first).
+     - If `charged` is `maybe` or `yes` (`next_action == "reconcile"`), **do NOT regenerate** — recover already-billed clips via `gflow_download_media(media_id=...)` (0 credits) or inspect the Flow project first.
+     - On `CreditCapExceededError` (45), `InsufficientCreditsError` (37), `WafRejectionError` (10), `AuthExpiredError` (3/8), or `UploadConsentRequiredError` (46): **stop immediately** and report to the user.
+4. **Sync to Workspace & Verify**:
+   - Copy each generated clip from `GFLOW_CLI_OUTPUT_DIR` into workspace `clips/01.mp4`..`clips/N.mp4`, log `media_id`, `route`, `visibility`, and status in `clips/generation-log.md`.
+   - Verify every clip with `ffprobe` (duration, resolution, audio stream) and inspect key frames visually. Confirm clips with the user before Step 6.
 
 ---
 
 ## Step 6: FFmpeg 1080p 24fps Assembly & Dual-Master Delivery -> `output/`
 
-Once the user confirms clips are in `clips/`:
+Once all clips are verified in `clips/`:
 
-1. **Clip inventory & auto-matching**:
-   - Inspect every clip in `clips/` with `ffprobe`. If filenames don't match `01.mp4`..`N.mp4`, extract first frames, match them against `storyboard/`, and confirm any ambiguity with the user.
+1. **Clip inventory & fallback matching**:
+   - Verify `clips/01.mp4`..`clips/N.mp4` with `ffprobe`. (If the user manually placed raw Flow downloads with non-standard filenames, extract first frames, match them against `storyboard/`, and confirm any ambiguity.)
 2. **Font discovery**:
    - Scan local system fonts (`fc-list` if installed, or `find /System/Library/Fonts /Library/Fonts ~/Library/Fonts` on macOS, e.g. `/System/Library/Fonts/Supplemental/Songti.ttc`) and choose an appropriate font for the theme.
 3. **Build reusable `output/render.sh`**:
    - Video: `1920x1080` (`16:9`) or `1080x1920` (`9:16`), `24fps`, `yuv420p`, H.264. Never use `zoompan`; use `scale={W}:{H}:flags=lanczos`.
-   - Transitions: hard cuts within acts; `0.7s` fade-to-black between acts; `0.6–1.4s` cross-dissolve where emotionally continuous; `5s` outro hold + fade-out.
+   - Transitions: follow the transitions locked in Step 4A `storyboard.md` (hard cuts within acts; `0.7s` fade-to-black between acts; `0.6–1.4s` cross-dissolve where emotionally continuous; `4.5–5.5s` outro hold + fade-out).
    - Audio mix: narration `1.18`, BGM `0.31` with `sidechaincompress` (`threshold=0.03:ratio=3.0:attack=80:release=500`), Veo native ambient `0.30`, master `alimiter=limit=0.95`.
    - **Always output a clean master first (`output/final_clean.mp4`)** plus `output/subtitles.srt` so the user can adjust text in any NLE without re-editing.
    - **Dynamic per-shot subtitles -> `output/final.mp4`** (when burned-in subtitles are wanted):
@@ -158,11 +198,11 @@ Once the user confirms clips are in `clips/`:
      - For **vertical Chinese text**: render crisp transparent PNG overlays via `uv run --with pillow` (avoids system Python dependency issues and `libass` vertical-CJK bugs) and composite with FFmpeg fade-in/out at each shot's designated coordinates.
      - For **horizontal subtitles**: generate `.ass` with per-line positioning (`\pos`) and burn via FFmpeg `ass=`.
 4. **Generate Cover / Thumbnail -> `output/cover_16x9.png` / `output/cover_3x4.png`**:
-   - Select the strongest hero frame from `storyboard/` or generate one dedicated **no-text** hero cover artwork in the locked visual style with clear subject focus and uncluttered title space. Always compute Pillow crop/resize bounds dynamically from `hero.size` (never hardcode `1080x1920`, as `image-generator` outputs vary e.g. `896x1600`).
+   - Select the strongest hero frame from `storyboard/` or generate one dedicated **no-text** hero cover artwork via **`gflow_generate_image`** (`nano3` / `nano2`, `project: "<project_id>"`, `browser_visibility: "headless"`, 0 Veo credits) with clear subject focus and uncluttered title space. Always compute Pillow crop/resize bounds dynamically from `hero.size` (never hardcode dimensions).
    - Composite the prominent main title (poem title or historical figure name), optional short 1-line subtitle, and optional restrained vermilion seal stamp via `uv run --with pillow` using local Songti/calligraphy fonts (avoids AI-garbled Chinese strokes and stays readable at small mobile thumbnail sizes).
    - Output `output/cover_16x9.png` (`1920x1080`) for `16:9` projects and `output/cover_3x4.png` (`1242x1660`, plus optional `cover_16x9.png`) for `9:16` vertical platforms.
 5. **Render & verify**:
-   - Run `output/render.sh`, check `output/final_clean.mp4` and `output/final.mp4` with `ffprobe`, extract 3–5 preview frames plus inspect `output/cover_16x9.png` visually for readability and alignment, update `brief.md` checklist, and deliver clickable links.
+   - Run `output/render.sh`, check `output/final_clean.mp4` and `output/final.mp4` with `ffprobe`, extract 3–5 preview frames plus inspect the cover visually for readability and alignment, update `brief.md` checklist, and deliver clickable links.
 
 ---
 
