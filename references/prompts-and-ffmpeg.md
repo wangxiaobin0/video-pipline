@@ -97,6 +97,8 @@ Save the printed `PROJECT_ID` into `brief.md` and pass `project: "<PROJECT_ID>"`
 
 - **Path safety & format**: `out_file` must be relative to `GFLOW_CLI_OUTPUT_DIR` (default `~/Downloads/gflow-cli`); passing an absolute path outside it fails with `SecurityError` (exit 13). Flow saves `.jpg` per MIME type even when `out_file` ends in `.png`; convert `result["files"][0]` into workspace `styles/*.png` or `storyboard/*.png` via `ffmpeg`.
 - **Model selection**: `nano3` (Nano Banana 3, `ref_cap: 14`, separate 1K/2K quota pool) or `nano2` (Nano Banana 2.1, fast). Always check `gflow_list_models` for `retires_on: null`.
+- **Neutral Character Sheet Prompt Pattern (Step 3.2 — Anti-Pose-Clone)**:
+  - Generate `styles/character_sheet.png` on a **neutral light-gray studio backdrop with bright, even lighting** (never dark/nocturnal lighting, even for night films) showing front / side / back full-body turnaround + face/hairpin/costume detail close-ups, strictly no props or railings. Passing this sheet as `reference_images` locks identity without cloning poses across shots.
 - **Sequential execution**: Run 1 call at a time per profile to avoid `ProfileLockedError`.
 
 ### 2.2 `gflow_generate_video` (Step 5 — Spends Veo Credits, Confirm First)

@@ -116,15 +116,19 @@ Always lock narration and music before visuals so total runtime and cut points a
   2. Save that `project_id` into `brief.md`.
   3. Pass `project: "<project_id>"` and `browser_visibility: "headless"` on **every** subsequent `gflow_generate_image` and `gflow_generate_video` call for the entire project (even when macOS system proxy is active, passing an existing `project_id` + `browser_visibility: "headless"` runs completely headlessly!).
 
-### 3.2 Style Exploration & Subject Calibration
+### 3.2 Style Exploration & Neutral-Backdrop Character/Scene Sheets
 - **If `brief.md` already locks an established style reference**: copy/link that reference into `styles/` and skip straight to Step 4A.
 - **For a new theme or early exploration**:
-  1. Recommend **3–4 distinct visual styles tailored to the theme**.
+  1. Recommend **3–4 distinct visual styles tailored to the theme** (derived from Step 1 Tone Lock).
   2. Pick **one iconic moment** from the script and generate all candidate styles in the brief's target aspect ratio (`16:9` or `9:16`) sequentially via **`gflow_generate_image`** (`model: "nano3"` or `"nano2"`, `project: "<project_id>"`, `browser_visibility: "headless"`, **0 Veo credits**), with clean negative space and **strictly no text or watermarks**.
      - Note: `gflow_generate_image` writes `.jpg` (per MIME type) under `GFLOW_CLI_OUTPUT_DIR` even if `out_file` ends in `.png`; always convert `result["files"][0]` into workspace `styles/*.png` via `ffmpeg`.
      - Visually inspect every candidate and check returned `warnings` (`aspect_mismatch`, `tiny_file`, `images_missing`).
   3. Write `styles/style-comparison.md`, present a visual preview + summary table inline, and ask the user to **pick the visual style AND specify any subject/character calibration** (e.g., figure build/slenderness, age, costume tone, palette warmth).
-  4. Record the locked style + subject calibration notes in `brief.md` and `styles/style-comparison.md` before entering Step 4.
+  4. **Generate Dedicated Neutral Character Sheet (Anti-Pose-Clone Rule — Distilled from WorkBuddy)**:
+     - **Never** use a dramatic scene shot (e.g., leaning on a railing in side profile) as the `reference_images` anchor for downstream character shots — `i2i` models will clone the pose, railing, and camera angle across the entire film!
+     - Instead, once style + subject calibration are locked, generate **1 clean Character Design Sheet** (`styles/character_sheet.png`, neutral light-gray studio backdrop, bright even lighting even for dark/nocturnal films, showing front/side/back standing turnaround + close-up face & costume details, no props or scene railing).
+     - Keep **Scene Reference Boards** strictly **person-free** so character and environment references stay cleanly decoupled.
+  5. Record the locked style, character sheet path, and Flow `media_id`s in `brief.md` and `styles/style-comparison.md` before entering Step 4A.
 
 ---
 
@@ -141,9 +145,19 @@ Never jump straight into generating storyboard images before the user approves t
      - **Metaphor / synesthesia montage (通感蒙太奇)** (e.g., billowing silk sleeves <-> drifting clouds; dewy blossom <-> restrained human profile),
      - **Shot-scale contrast**: mix `大远景/远景 (Wide)`, `中景 (Medium)`, `近景 (Close-up)`, and `微距 (Macro)`,
      - **Gaze, motion, or cause-and-effect bridges** between adjacent shots.
+   - **Four Laws of Cross-Shot Continuity (跨镜衔接四法则 — Distilled from WorkBuddy)**:
+     - Because each AI video clip is generated independently, seamless cutting comes from deliberate shot grammar:
+     - **Law 1 (`ending_frame_desc` drives next shot)**: Record each shot's ending state (subject screen position, facing/gaze direction, posture, camera angle) and design the next shot's opening angle/scale directly against it.
+     - **Law 2 (Mandatory shot-scale jump `≥ 1` tier)**: Never cut `Medium -> Medium` or `Close-up -> Close-up` (`Wide -> Full -> Medium -> Close-up -> Macro`); jump at least 1 scale tier across every cut.
+     - **Law 3 (180-degree axis lock — 不越轴)**: Within the same scene, keep the subject's screen side and gaze/facing direction consistent across cuts so the subject never flips left-to-right unexpectedly.
+     - **Law 4 (`> 30°` camera angle change)**: When cutting between two shots of the same subject, shift the camera horizontally by `> 30°` (without crossing the axis) so it reads as an intentional cut rather than a jump-cut stutter.
+   - **Acting & Anti-"Dead-Fish-Eye" Rules (表演与眼神生命)**:
+     - **Closer scale = smaller motion**: In close-ups, keep only subtle eye-line life and one inner thought — never exaggerate facial acting.
+     - **Eye life (治死鱼眼)**: Give every character shot one concrete gaze behavior (eye leads the head, subtle blink cadence, shifting focus to a real target — never frozen staring).
+     - **State over 3-step chains**: Describe an active *state* ("already mid-turn", "gently lowering her hand") rather than a 3-step sequential action chain ("walks over, picks up, then turns around").
    - Keep video clip lengths in mind (`veo_lite`: `4/6/8s`; `omni_1_2_flash`: `3–15s`, max `10s` with `end_frame`).
 2. Write the complete **Storyboard & Camera-Movement Script** into `storyboard/storyboard.md` with **all** of these columns:
-   `Shot ID | Act & Timecode | On-Screen Verse | Subtitle Placement | Shot Scale | Visual Composition & Subject Action | Camera Movement & Environmental Motion | Transition to Next Shot | Continuity Rules | Image Path | Flow Media ID`
+   `Shot ID | Act & Timecode | On-Screen Verse | Subtitle Placement | Shot Scale | Visual Composition & Subject Action | Camera Movement & Environmental Motion | Ending Frame State (Screen Pos / Gaze / Angle) | Transition to Next Shot | Continuity Rules | Image Path | Flow Media ID`
    - **Per-shot subtitle placement**: specify individually per shot (`top-left-vertical`, `top-right-vertical`, `bottom-center`, `none`) based on that frame's actual negative space.
    - **Camera Movement & Motion**: define **1 slow primary motion + 1 subtle environmental motion + 1 explicit camera move** (push-in / pull-back / slow lateral dolly / locked tripod macro) right here in Step 4A so the user approves *both* framing and motion together!
    - **Audio-visual alignment**: if adding extra montage shots requires slightly wider inter-line pauses in `audio/narration_final.wav`, note the updated timestamps clearly.
@@ -153,7 +167,7 @@ Never jump straight into generating storyboard images before the user approves t
 Once Step 4A is approved:
 1. **Prompting & Reference Control** (also consult `nano-banana-3-best-practices`):
    - Assemble every prompt consistently: `[Locked Style Block] + [Shot Scale & Camera Angle] + [Subject & Calibrated Appearance/Costume] + [Poetic Setting, Weather & Light] + [Composition & Subtitle Negative Space] + [Continuity Exclusions] + [Negative]`.
-   - **Hero character anchor**: Generate the primary character shot first (incorporating all Step 3 subject calibrations), inspect it visually, and pass its local workspace PNG via `reference_images: ["<abs_path_to_hero_png>"]` to all subsequent character shots (`project: "<project_id>"`, `browser_visibility: "headless"`). When shifting to wide/new-setting shots, explicitly instruct changing camera angle/scale and omitting foreground props from the anchor so it never clones the earlier scene.
+   - **Character Sheet Anchor (Anti-Pose-Clone)**: Pass the neutral-backdrop `styles/character_sheet.png` (NOT a dramatic scene shot with railings/poses!) via `reference_images: ["<abs_path_to_character_sheet>"]` to all character shots (`project: "<project_id>"`, `browser_visibility: "headless"`). This locks face, slender build, hairstyle, and costume while leaving the model 100% free to render completely fresh poses, camera angles (`> 30°` shifts), and framing per shot!
    - **Translate emotion into concrete imagery**: never write vague words like "sad" or "poetic"; use weather, light, props, scale contrast, and restrained human posture (back view, side profile, lowered gaze — avoid direct-to-camera staring).
    - **Quota fallback (`ModelQuotaReachedError` / exit 47)**: switch between `nano3` and `nano2` first (separate Flow daily pools); only fall back to `dreamina-canvas` (`seedream_5.0_lite` + 6% FFmpeg watermark crop) if both Flow pools are exhausted.
 2. Run `gflow_generate_image` **sequentially** (1 call at a time per profile), convert each `.jpg` output from `GFLOW_CLI_OUTPUT_DIR` into workspace `storyboard/01_...png`, record its `Flow Media ID` in `storyboard/storyboard.md`, and visually inspect every frame for continuity breaks, `echoed_reference`, AI plastic gloss, or stray text/watermarks.
